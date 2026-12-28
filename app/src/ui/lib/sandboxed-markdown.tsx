@@ -201,9 +201,7 @@ export class SandboxedMarkdown extends React.PureComponent<
           ${styleSheet}
         </head>
         <body class="markdown-body">
-          <div id="content">
-          ${body}
-          </div>
+          <div id="content"></div>
         </body>
       </html>
     `
@@ -216,6 +214,9 @@ export class SandboxedMarkdown extends React.PureComponent<
     // `srcdoc` property because the `srcdoc` property renders the html in the
     // parent dom and we want all rendering to be isolated to our sandboxed iframe.
     // -- https://csplite.com/csp/test188/
+    //
+    // The body is added once the document has loaded, since Chromium shows a
+    // blank page for data uris bigger than 2 MB.
     const oldDocument = this.frameRef.contentDocument
     this.currentDocument = null
     this.isLoading = true
@@ -232,10 +233,10 @@ export class SandboxedMarkdown extends React.PureComponent<
         this.currentDocument = doc
         if (doc.readyState === 'loading') {
           doc.addEventListener('DOMContentLoaded', () =>
-            this.onDocumentDOMContentLoaded(doc)
+            this.onDocumentDOMContentLoaded(doc, body)
           )
         } else {
-          this.onDocumentDOMContentLoaded(doc)
+          this.onDocumentDOMContentLoaded(doc, body)
         }
         return
       }
@@ -398,10 +399,13 @@ export class SandboxedMarkdown extends React.PureComponent<
     return title.outerHTML
   }
 
-  private onDocumentDOMContentLoaded = (doc: Document) => {
-    if (this.currentDocument !== doc) {
+  private onDocumentDOMContentLoaded = (doc: Document, body: string) => {
+    const content = doc.getElementById('content')
+    if (this.currentDocument !== doc || content === null) {
       return
     }
+
+    content.innerHTML = body
 
     this.refreshHeight()
 
